@@ -6,7 +6,7 @@ from services.repository import Repository
 from services.embedding_model import Embedding_Model
 from services.ingestion_pipeline.getFiles import getCodeFiles
 from services.ingestion_pipeline.chunk import splitCodebase
-from services.ingestion_pipeline.ingest import ingest_classes, ingest_functions, clear_database
+from services.ingestion_pipeline.ingest import ingest_classes, ingest_functions, clear_database, get_repository_id
 from loguru import logger
 
 router = APIRouter(prefix="/process-codebase")
@@ -16,6 +16,7 @@ def processCodebase(db: Session = Depends(get_db)):
     try:
         repository = Repository()
         repo_name = repository.name
+        logger.info(f'Commencing ingestion process for the following code repository: {repo_name}')
 
         e = Embedding_Model()
         embedder = e.initialize_embedding_model()
@@ -28,20 +29,26 @@ def processCodebase(db: Session = Depends(get_db)):
         logger.info("Starting code splitting process with tree-sitter...")
         functions, classes = splitCodebase(codefiles, repo_name)
 
-        # Clearing database before storing code chunks and metadata
-        clear_database(db)
+        # Clearing existing files for target repository before storing code chunks and metadata
+        repo_id = get_repository_id(db, repo_name)
+        if not repo_id:
+            raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Repository '{repo_name}' not found.",
+        )
+        clear_database(db, repo_id)
 
         # Handle creation and storage of search vectors and metadata for class chunks
         logger.info("Starting class chunks processing and storage process...")
-        total_class_rows_inserted, valid_class_fqns = ingest_classes(db, classes, embedder) 
+        total_class_rows_inserted, valid_class_fqns = ingest_classes(db, classes, embedder, repo_id) 
 
         # Handle creation and storage of search vectors and metadata for function chunks
         logger.info("Starting function chunks processing and storage process...")
-        total_function_rows_inserted = ingest_functions(db, functions, valid_class_fqns, embedder)
+        total_function_rows_inserted = ingest_functions(db, functions, valid_class_fqns, embedder, repo_id)
 
         return {
             "status": "success",
-            "message": "Codebase successfully chunked and stored.",
+            "message": f"Repository '{repo_name}' successfully chunked and stored.",
             "class_rows_inserted": total_class_rows_inserted,
             "function_rows_inserted": total_function_rows_inserted
         }

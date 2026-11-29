@@ -1,5 +1,6 @@
 from database.database import Base
-from sqlalchemy import BigInteger, String, Text, Index, ForeignKey, Computed
+from database.models.repositories import Repository
+from sqlalchemy import BigInteger, String, Text, Index, ForeignKey, Computed, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import TSVECTOR
@@ -9,10 +10,9 @@ import uuid
 class ClassModel(Base):
     __tablename__ = "Classes"
 
-    id: Mapped[str] = mapped_column(
-        String(36), 
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), 
         primary_key=True, 
-        default=lambda: str(uuid.uuid4())
     )
     semantic_search_vector: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
     entity_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -34,28 +34,41 @@ class ClassModel(Base):
         ),
         nullable=True,
     )
+    repo_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("Repositories.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     functions: Mapped[list["FunctionModel"]] = relationship(
         "FunctionModel", 
         back_populates="parent_class"
     )
+    repository: Mapped["Repository"] = relationship("Repository")
 
     __table_args__ = (
+        Index(
+            "ix_classes_vector",
+            semantic_search_vector,
+            postgresql_using="hnsw",
+            postgresql_ops={"vector": "vector_cosine_ops"},
+        ),
         Index(
             "idx_class_search_vector",
             text_search_vector,
             postgresql_using="gin",
         ),
+        Index("ix_classes_repo_id", repo_id),
     )
 
 
 class FunctionModel(Base):
     __tablename__ = "Functions"
 
-    id: Mapped[str] = mapped_column(
-        String(36), 
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), 
         primary_key=True, 
-        default=lambda: str(uuid.uuid4())
     )
     semantic_search_vector: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
     entity_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -82,11 +95,18 @@ class FunctionModel(Base):
             ),
             nullable=True,
         )
+    repo_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("Repositories.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
     parent_class: Mapped[Optional["ClassModel"]] = relationship(
         "ClassModel", 
         back_populates="functions"
     )
+    repository: Mapped["Repository"] = relationship("Repository")
 
     __table_args__ = (
         Index(
@@ -100,4 +120,5 @@ class FunctionModel(Base):
             text_search_vector,
             postgresql_using="gin",
         ),
+        Index("ix_functions_repo_id", repo_id),
     )
