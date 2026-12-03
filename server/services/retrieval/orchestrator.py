@@ -2,12 +2,13 @@ from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from services.retrieval.query_transformer import user_query_to_tsquery, embed_user_query
-from services.retrieval.searcher import lexical_similarity_search, semantic_similarity_search, fetch_classes
+from services.retrieval.searcher import lexical_similarity_search, semantic_similarity_search
 from services.retrieval.candidate_selector import kneedle_algorithm, return_unique_candidates, rerank_candidates, reciprocal_rank_fusion
 from services.embedding_model import Embedding_Model
 from sentence_transformers import CrossEncoder
+from uuid import UUID
 
-def retrieval_orchestrator(user_query_text: str, db: Session, reranker_model: CrossEncoder | None):
+def retrieval_orchestrator(user_query_text: str, repo_id: UUID, db: Session, reranker_model: CrossEncoder | None):
     try:
         lexical_candidates = []
         semantic_candidates = []
@@ -19,13 +20,13 @@ def retrieval_orchestrator(user_query_text: str, db: Session, reranker_model: Cr
         print(f"Raw Input: {user_query_text}")
         print(f"TSQuery Output: {output_string}")
 
-        lexical_candidates = lexical_similarity_search(tsquery, db)
+        lexical_candidates = lexical_similarity_search(tsquery, repo_id, db)
 
         # VECTOR (SEMANTIC) SIMILARITY SEARCH
         e = Embedding_Model()
         embedder = e.initialize_embedding_model()
         embedded_query = embed_user_query(user_query_text, embedder)
-        semantic_candidates = semantic_similarity_search(embedded_query, db)
+        semantic_candidates = semantic_similarity_search(embedded_query, repo_id, db)
 
         # APPLY KNEEDLE ALGORITHM
         new_lexical_candidates = kneedle_algorithm(lexical_candidates)

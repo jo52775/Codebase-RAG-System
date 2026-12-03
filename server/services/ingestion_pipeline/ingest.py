@@ -3,21 +3,33 @@ from langsmith import AuthenticationError
 from loguru import logger
 from sqlalchemy.orm import Session
 from database.models.chunk import FunctionModel, ClassModel
-from sqlalchemy import delete, insert
+from database.models.chunk import Repository
+from sqlalchemy import delete, insert, select, type_coerce
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.dialects.postgresql import UUID
 
-def clear_database(db: Session):
+def get_repository_id(db: Session, repo_name: str):
     try:
-        db.execute(delete(FunctionModel))
-        db.execute(delete(ClassModel))
+        stmt = select(Repository.id).where(Repository.name == repo_name)
+        repo_id = db.execute(stmt).scalar_one_or_none()
+        return repo_id if repo_id is not None else None
+    except SQLAlchemyError:
+        logger.exception("Failed to fetch repository id for repo_name=%r", repo_name)
+        raise
+
+
+def clear_database(db: Session, repo_id: UUID):
+    try:
+        db.execute(delete(FunctionModel).where(type_coerce(FunctionModel.repo_id, UUID(as_uuid=True)) == repo_id))
+        db.execute(delete(ClassModel).where(type_coerce(ClassModel.repo_id, UUID(as_uuid=True)) == repo_id))
         db.commit()
         logger.info("Database cleared successfully.")
     except SQLAlchemyError as db_err:
-        logger.error(f"Database clearing failed: {db_err}")
-        raise db_err
+                    logger.error(f"Database could not be cleared before ingestion: {db_err}")
+                    raise db_err 
 
 
-def ingest_classes(db: Session, classes: list[dict], embedder: OpenAIEmbeddings):
+def ingest_classes(db: Session, classes: list[dict], embedder: OpenAIEmbeddings, repo_id: UUID):
     total_rows_inserted = 0
     valid_class_fqns = set()
     try:
@@ -44,6 +56,7 @@ def ingest_classes(db: Session, classes: list[dict], embedder: OpenAIEmbeddings)
                 "start_line": chunk["start_line"],
                 "end_line": chunk["end_line"],
                 "code_repository": chunk["code_repository"],
+                "repo_id": repo_id
             }
             records.append(record)
             valid_class_fqns.add(chunk["fqn"])
@@ -70,7 +83,7 @@ def ingest_classes(db: Session, classes: list[dict], embedder: OpenAIEmbeddings)
         logger.error(f"Something went wrong with embedding and/or saving class chunks: {e}")
         raise e
 
-def ingest_functions(db: Session, functions: list[dict], valid_class_fqns: set[str], embedder: OpenAIEmbeddings):
+def ingest_functions(db: Session, functions: list[dict], valid_class_fqns: set[str], embedder: OpenAIEmbeddings, repo_id: UUID):
     total_rows_inserted = 0
     try:
         code_chunks = [function_chunk["raw_code_text"] for function_chunk in functions]
@@ -98,6 +111,7 @@ def ingest_functions(db: Session, functions: list[dict], valid_class_fqns: set[s
                 "start_line": chunk["start_line"],
                 "end_line": chunk["end_line"],
                 "code_repository": chunk["code_repository"],
+                "repo_id": repo_id
             }
             records.append(record)
 
