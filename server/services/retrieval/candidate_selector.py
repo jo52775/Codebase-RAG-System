@@ -55,8 +55,6 @@ def rerank_candidates(query: str, candidates: list[dict], reranker: CrossEncoder
         return_documents=False 
         )
 
-        print("RANKED RESULTS: ", ranked_results)
-
         final_candidates = []
         for item in ranked_results:
             idx = item['corpus_id']
