@@ -4,3 +4,4 @@ server/.venv/
 *.pyc
 
 server/.env
+ui/.env
