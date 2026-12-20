@@ -76,15 +76,15 @@ export function Navbar({ repositories, selectedId, onSelect }: NavbarProps) {
                   >
                     {repository.name}
                   </button>
-                  {repository.githubUrl ? (
+                  {repository.repo_url ? (
                     <a
-                      href={repository.githubUrl}
+                      href={repository.repo_url}
                       target="_blank"
                       rel="noreferrer"
-                      title={repository.githubUrl}
+                      title={repository.repo_url}
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {displayGithubUrl(repository.githubUrl)}
+                      {displayGithubUrl(repository.repo_url)}
                     </a>
                   ) : (
                     <span className="url-missing">Add GitHub URL</span>

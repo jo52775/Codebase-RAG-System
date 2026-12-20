@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, fetchRepositories, submitQuery } from './api/client'
-import { defaultRepositoryId, normalizeRepositories } from './api/normalizeRepositories'
+import { defaultRepositoryId } from './api/normalizeRepositories'
 import { normalizeQueryResponse } from './api/normalizeQuery'
 import { Navbar } from './components/Navbar'
 import { QueryError, Results } from './components/Results'
 import { SearchPanel } from './components/SearchPanel'
 import { QUERY_LIMIT } from './constants'
-import { displayGithubUrl, fallbackCatalog, thisRepository } from './data/repositories'
+import { displayGithubUrl } from './data/repositories'
 import type { QueryResult, RepositoryOption } from './types'
 import './App.css'
 
@@ -17,11 +17,9 @@ interface RepoNotice {
   message: string
 }
 
-const initialRepositories = normalizeRepositories(fallbackCatalog)
-
 function App() {
-  const [repositoryList, setRepositoryList] = useState<RepositoryOption[]>(initialRepositories)
-  const [repositoryId, setRepositoryId] = useState(defaultRepositoryId(initialRepositories))
+  const [repositoryList, setRepositoryList] = useState<RepositoryOption[]>([])
+  const [repositoryId, setRepositoryId] = useState('')
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [phase, setPhase] = useState<Phase>('compose')
@@ -33,14 +31,18 @@ function App() {
   const requestRef = useRef(0)
 
   const repository = repositoryList.find((item) => item.id === repositoryId) ?? repositoryList[0]
+  const activeRepositoryId = repository?.id ?? repositoryId
+  const activeRepositoryName = repository?.name ?? 'Loading repository...'
+  const activeGithubUrl = repository?.repo_url ?? ''
 
   useEffect(() => {
     const controller = new AbortController()
     fetchRepositories(controller.signal)
       .then((next) => {
-        setRepositoryList(next)
+        const items = next ?? []
+        setRepositoryList(items)
         setRepositoryId((current) =>
-          next.some((item) => item.id === current) ? current : defaultRepositoryId(next),
+          items.some((item) => item.id === current) ? current : defaultRepositoryId(items),
         )
       })
       .catch((error: unknown) => {
@@ -80,7 +82,7 @@ function App() {
 
     try {
       const payload = await submitQuery(
-        { text: trimmed, repositoryId: repository?.id ?? repositoryId },
+        { text: trimmed, repositoryId: activeRepositoryId },
         controller.signal,
       )
       if (requestId !== requestRef.current) return
@@ -126,15 +128,15 @@ function App() {
     <div className="app">
       <Navbar
         repositories={repositoryList}
-        selectedId={repository?.id ?? repositoryId}
+        selectedId={activeRepositoryId}
         onSelect={changeRepository}
       />
       <main className="main">
         <div className={showResults ? 'stage is-results' : 'stage'}>
           <div className={phase === 'results' ? 'column is-wide' : 'column'}>
             <RepositoryStatus
-              name={repository?.name ?? thisRepository.name}
-              githubUrl={repository?.githubUrl ?? thisRepository.githubUrl}
+              name={activeRepositoryName}
+              githubUrl={activeGithubUrl}
               notice={notice}
             />
             {phase === 'results' && result ? (
@@ -145,8 +147,8 @@ function App() {
               <SearchPanel
                 value={query}
                 locked={phase === 'loading'}
-                repositoryName={repository?.name ?? thisRepository.name}
-                suggestions={repository?.suggestions ?? []}
+                repositoryName={activeRepositoryName}
+                suggestions={repository?.suggested_queries ?? []}
                 focusToken={focusToken}
                 onChange={setQuery}
                 onSubmit={ask}

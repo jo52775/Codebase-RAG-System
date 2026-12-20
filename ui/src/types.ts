@@ -27,11 +27,10 @@ export interface SuggestedQuery {
 export interface RepositoryOption {
   id: string
   name: string
-  githubUrl: string
-  suggestions: SuggestedQuery[]
+  repo_url: string
+  suggested_queries: SuggestedQuery[]
 }
 
-/** Stable shape the screen renders. The API adapter fills this from the wire payload. */
 export interface QueryResult {
   answer: string | null
   chunks: CodeChunk[]

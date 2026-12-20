@@ -226,6 +226,7 @@
 }
 
 .chunk-card {
+  flex:none;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;

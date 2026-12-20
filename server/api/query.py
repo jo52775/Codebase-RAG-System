@@ -11,13 +11,13 @@ router = APIRouter(prefix="/query")
 
 class UserQuery(BaseModel):
     text: str = Field(..., min_length=1)
-    repo_id: UUID
+    repository_id: UUID
 
 @router.post("/", status_code=status.HTTP_200_OK)
 def process_user_query(user_query: UserQuery, request: Request, db: Session = Depends(get_db)):
     try:
         reranker_model = request.state.reranker
-        chunks = retrieval_orchestrator(user_query.text, user_query.repo_id, db, reranker_model)
+        chunks = retrieval_orchestrator(user_query.text, user_query.repository_id, db, reranker_model)
         output = generation_orchestator(user_query.text, chunks)
         return {"llm_output": output, "retrieved_candidates": chunks}
     except Exception as e:
