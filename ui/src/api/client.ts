@@ -1,6 +1,5 @@
-import { fallbackCatalog } from '../data/repositories'
-import type { RepositoryOption } from '../types'
 import { isRecord } from './guards'
+import type { QueryResponsePayload } from './normalizeQuery'
 import { normalizeRepositories } from './normalizeRepositories'
 
 /**
@@ -36,7 +35,7 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
-export async function apiRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
+export async function apiRequest(path: string, options: RequestOptions = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? 'GET',
     headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -71,9 +70,8 @@ export function buildQueryBody(input: QuerySubmission): Record<string, unknown> 
 
 /**
  * GET /api/repo. Repositories arrive with their suggested queries nested.
- * Until that route exists, the hardcoded catalog is used.
  */
-export async function fetchRepositories(signal?: AbortSignal): Promise<RepositoryOption[]> {
+export async function fetchRepositories(signal?: AbortSignal){
   try {
     const payload = await apiRequest(endpoints.repos, { signal })
     const repositories = normalizeRepositories(payload)
@@ -81,14 +79,13 @@ export async function fetchRepositories(signal?: AbortSignal): Promise<Repositor
   } catch (error) {
     if (isAbort(error)) throw error
   }
-  return normalizeRepositories(fallbackCatalog)
 }
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
-export function submitQuery(input: QuerySubmission, signal?: AbortSignal): Promise<unknown> {
+export function submitQuery(input: QuerySubmission, signal?: AbortSignal): Promise<QueryResponsePayload> {
   return apiRequest(endpoints.query, {
     method: 'POST',
     body: buildQueryBody(input),
