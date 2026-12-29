@@ -8,16 +8,6 @@ export interface CodeChunk {
   kind: 'function' | 'class' | null
 }
 
-export interface Lexeme {
-  token: string
-  weight: string | null
-}
-
-export interface LexicalBreakdown {
-  tsquery: string | null
-  lexemes: Lexeme[]
-}
-
 export interface SuggestedQuery {
   id: string
   repoId: string
@@ -36,5 +26,5 @@ export interface QueryResult {
   chunks: CodeChunk[]
   reranked: boolean | null
   vector: number[] | null
-  lexical: LexicalBreakdown | null
+  lexical: string | null
 }

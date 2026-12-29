@@ -22,6 +22,8 @@ export interface RawRetrievedCandidatesContainer {
 export interface QueryResponsePayload {
   llm_output: string
   retrieved_candidates: RawRetrievedCandidatesContainer
+  lexemes: string
+  vector: number[]
 }
 
 export function normalizeQueryResponse(payload: QueryResponsePayload): QueryResult {
@@ -34,12 +36,15 @@ export function normalizeQueryResponse(payload: QueryResponsePayload): QueryResu
     .map((candidate, index) => mapCandidate(candidate, index))
     .filter((chunk): chunk is CodeChunk => chunk !== null)
 
+  const lexemes = cleanString(payload?.lexemes)
+  const vector = isNumericVector(payload?.vector) ? payload?.vector : null
+
   return {
     answer,
     chunks,
     reranked: null,
-    vector: null,
-    lexical: null,
+    vector: vector,
+    lexical: lexemes,
   }
 }
 
@@ -74,4 +79,8 @@ function asFiniteNumber(value: unknown): number | null {
     return Number(value)
   }
   return null
+}
+
+function isNumericVector(vector: unknown): vector is number[] {
+  return Array.isArray(vector) && vector.every((item) => asFiniteNumber(item) !== null)
 }

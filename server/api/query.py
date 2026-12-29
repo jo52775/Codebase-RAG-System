@@ -18,8 +18,13 @@ def process_user_query(user_query: UserQuery, request: Request, db: Session = De
     try:
         reranker_model = request.state.reranker
         chunks = retrieval_orchestrator(user_query.text, user_query.repository_id, db, reranker_model)
-        output = generation_orchestator(user_query.text, chunks)
-        return {"llm_output": output, "retrieved_candidates": chunks}
+        
+        lexemes = chunks.get("lexemes")
+        vector = chunks.get("vector")
+        candidates = chunks.get("candidates")
+        
+        output = generation_orchestator(user_query.text, candidates)
+        return {"llm_output": output, "retrieved_candidates": chunks, "lexemes": lexemes, "vector": vector}
     except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
