@@ -15,11 +15,7 @@ def retrieval_orchestrator(user_query_text: str, repo_id: UUID, db: Session, rer
 
         # TEXT (LEXICAL) SIMILARITY SEARCH
         tsquery = user_query_to_tsquery(user_query_text)
-
-        output_string = db.scalar(select(tsquery))
-        print(f"Raw Input: {user_query_text}")
-        print(f"TSQuery Output: {output_string}")
-
+        lexeme_breakdown = f"{db.scalar(select(tsquery))}"
         lexical_candidates = lexical_similarity_search(tsquery, repo_id, db)
 
         # VECTOR (SEMANTIC) SIMILARITY SEARCH
@@ -37,11 +33,11 @@ def retrieval_orchestrator(user_query_text: str, repo_id: UUID, db: Session, rer
             # In the case that the reranker model is unavailable, use reciprocal rank fusion
             logger.info('Using reciprocal rank fusion for final candidate ranking')
             final_ranked_candidates = reciprocal_rank_fusion(new_lexical_candidates, new_semantic_candidates)
-            return {"candidates": final_ranked_candidates, "reranked": False}
+            return {"candidates": final_ranked_candidates, "lexemes": lexeme_breakdown, "vector": embedded_query, "reranked": False}
         else:
             unique_candidates = return_unique_candidates(new_lexical_candidates + new_semantic_candidates)
             final_ranked_candidates = rerank_candidates(user_query_text, unique_candidates, reranker_model)
-            return {"candidates": final_ranked_candidates, "reranked": True}
+            return {"candidates": final_ranked_candidates, "lexemes": lexeme_breakdown, "vector": embedded_query, "reranked": True}
 
     except Exception as e:
         logger.error(f"RAG process failed at retrieval step: ", e)

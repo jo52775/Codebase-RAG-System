@@ -95,10 +95,6 @@ function SemanticVector({ vector }: { vector: number[] | null }) {
               <dt>Mean</dt>
               <dd>{formatStat(stats.mean)}</dd>
             </div>
-            <div>
-              <dt>L2 norm</dt>
-              <dd>{formatStat(stats.norm)}</dd>
-            </div>
           </dl>
           <VectorStrip values={vector} />
           <details className="vector-raw">
@@ -125,34 +121,18 @@ function VectorStrip({ values }: { values: number[] }) {
   )
 }
 
-function LexemeBreakdown({ lexical }: { lexical: QueryResult['lexical'] }) {
-  const count = lexical?.lexemes.length ?? 0
+function LexemeBreakdown({ lexical }: { lexical: string | null }) {
+  const tsquery = lexical?.trim() || null
+
   return (
     <section className="result-section" aria-labelledby="lexical-heading">
-      <SectionHeading
-        index="02"
-        id="lexical-heading"
-        title="Lexical search"
-        aside={count > 0 ? `${count} ${count === 1 ? 'lexeme' : 'lexemes'}` : undefined}
-      />
-      {lexical && (lexical.lexemes.length > 0 || lexical.tsquery) ? (
+      <SectionHeading index="02" id="lexical-heading" title="Lexical search" />
+      {tsquery ? (
         <div className="lexical-panel">
-          {lexical.lexemes.length > 0 && (
-            <ul className="lexemes">
-              {lexical.lexemes.map((lexeme, index) => (
-                <li key={`${lexeme.token}-${index}`}>
-                  <code>{lexeme.token}</code>
-                  {lexeme.weight ? <span>{lexeme.weight}</span> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-          {lexical.tsquery ? (
-            <p className="tsquery">
-              <span>tsquery</span>
-              {lexical.tsquery}
-            </p>
-          ) : null}
+          <p className="tsquery">
+            <span>tsquery</span>
+            {tsquery}
+          </p>
         </div>
       ) : (
         <p className="empty">No lexeme breakdown was returned with this result.</p>
